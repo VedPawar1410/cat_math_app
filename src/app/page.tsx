@@ -7,6 +7,7 @@ import { isCoachingRoute } from "@/lib/route";
 import { HomeScreen } from "@/components/home/HomeScreen";
 import { ArunSharmaTrack } from "@/components/tracks/ArunSharmaTrack";
 import { CoachingTrack } from "@/components/coaching/CoachingTrack";
+import { VarcTrack } from "@/components/varc/VarcTrack";
 
 function BrandHeader() {
   return (
@@ -26,7 +27,7 @@ function BrandHeader() {
       </motion.div>
       <h1 className="text-2xl sm:text-3xl font-bold text-text-primary tracking-tight mb-1">CAT-Fast</h1>
       <p className="text-text-secondary text-sm sm:text-base max-w-xs mx-auto">
-        Mental math trainer for competitive exams
+        Speed practice for CAT: math drills, my class tricks and VARC
       </p>
     </motion.div>
   );
@@ -49,6 +50,7 @@ export default function Home() {
           <HomeScreen
             onArunSharma={() => navigate({ screen: "arun", mode: "math" })}
             onCoaching={() => navigate({ screen: "chapters" })}
+            onVarc={() => navigate({ screen: "varc", tab: "words" })}
           />
         </>
       )}
@@ -62,6 +64,14 @@ export default function Home() {
       )}
 
       {isCoachingRoute(route) && <CoachingTrack route={route} navigate={navigate} onHome={goHome} />}
+
+      {route.screen === "varc" && (
+        <VarcTrack
+          tab={route.tab}
+          onTabChange={(tab) => navigate({ screen: "varc", tab }, { replace: true })}
+          onHome={goHome}
+        />
+      )}
     </main>
   );
 }

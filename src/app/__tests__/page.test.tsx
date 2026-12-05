@@ -12,6 +12,54 @@ afterEach(() => {
   cleanup();
 });
 
+describe("VARC vocabulary", () => {
+  it("opens the word list from home, and search narrows it", async () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: /VARC/ }));
+    expect(window.location.hash).toBe("#varc");
+    expect(await screen.findByText("sagacity")).toBeTruthy();
+    expect(screen.getByText("wisdom")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/words, A to Z/), { target: { value: "talkative" } });
+    expect(screen.getByText("voluble")).toBeTruthy();
+    expect(screen.queryByText("sagacity")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/words, A to Z/), { target: { value: "zzz" } });
+    expect(screen.getByText(/No word matches/)).toBeTruthy();
+  });
+
+  it("the Test tab asks a word with four meanings, and Home comes back", async () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole("button", { name: /VARC/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Test" }));
+    expect(window.location.hash).toBe("#varc=test");
+    expect(screen.getByRole("button", { name: "Test" }).getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: /Start Practice/ }));
+    const prompt = screen.getByRole("status").textContent ?? "";
+    expect(prompt).toMatch(/\. Pick the meaning\.$/);
+    const word = prompt.replace(/\. Pick the meaning\.$/, "");
+    const options = screen.getAllByRole("button").filter((button) => /^[1-4]/.test(button.textContent ?? ""));
+    expect(options).toHaveLength(4);
+    // The tabs hide during a session; End is the way out
+    expect(screen.queryByRole("button", { name: "Words" })).toBeNull();
+    fireEvent.click(options[0]);
+    expect(screen.getByRole("status").textContent).toMatch(/^(Correct\.|Incorrect\.)/);
+    expect(word).not.toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Home" }));
+    expect(window.location.hash).toBe("");
+  });
+
+  it("deep links straight to the Test tab", async () => {
+    window.history.replaceState(null, "", "/#varc=test");
+    render(<Home />);
+    expect(await screen.findByRole("button", { name: /Start Practice/ })).toBeTruthy();
+  });
+});
+
 describe("home screen and tracks", () => {
   it("opens on a choice between the two tracks", () => {
     render(<Home />);

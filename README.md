@@ -1,6 +1,6 @@
 # CAT-Fast
 
-A keyboard-first mental math trainer for CAT and similar exams, with offline support. It has two tracks: five drill modes based on Arun Sharma's book, and "My CAT coaching tricks", which teaches and drills the tricks from my own coaching classes, chapter by chapter. It runs entirely in the browser.
+A keyboard-first mental math trainer for CAT and similar exams, with offline support. It has three tracks: five drill modes based on Arun Sharma's book; "My CAT coaching tricks", which teaches and drills the tricks from my own coaching classes, chapter by chapter; and VARC, a list of the words I've learned in class with a self-test on their meanings. It runs entirely in the browser.
 
 **Live:** [cat-math-app.vercel.app](https://cat-math-app.vercel.app/)
 
@@ -8,16 +8,16 @@ A keyboard-first mental math trainer for CAT and similar exams, with offline sup
 
 | Headline metric | Result |
 |---|---|
-| Automated tests | 231 passing |
+| Automated tests | 283 passing |
 | Percentage grading | 0 errors across all 78,908 level/question combinations |
 | Lighthouse (mobile, production) | Accessibility 100, Best Practices 100, SEO 100 |
-| axe WCAG A/AA | 0 violations across the 18 original screens and 43 coaching-track screen states |
-| Offline | Both tracks work with the server shut down, including a deep link to a drill |
+| axe WCAG A/AA | 0 violations across the 18 original screens, 43 coaching-track screen states and 5 VARC screen states |
+| Offline | Every track works with the server shut down, including a deep link to a drill |
 | Lint | 0 errors, 0 warnings |
 
 ## Drill modes
 
-The app opens on a choice between the two tracks. Each screen has a back control at the top, which stays on screen while you scroll, because the installed iPhone app has no back button.
+The app opens on a choice between the three tracks. Each screen has a back control at the top, which stays on screen while you scroll, because the installed iPhone app has no back button.
 
 ### Arun Sharma track
 
@@ -50,16 +50,28 @@ Recurring percentages are shown cut off to 2 decimals, as on the class chart (16
 |---|---|
 | `Enter` | Start, submit, skip to the next question after feedback (coaching drills), or leave a summary |
 | `Esc` | End the session |
+| `1` to `4` | Pick an answer in the VARC test |
 | `/` | Fraction bar, in "% to fraction" drills |
 | `1` / `←` / `A` and `2` / `→` / `B` | Pick the left or right ratio |
 | `Y` / `1` and `N` / `0` | Divisible: yes or no |
 | `Tab` | Skip a Chain step |
 | `Space` | Next problem in Divisibility feedback |
 
+### VARC track
+
+Just two tabs, on purpose: a place to keep the words I've learned, and a way to test myself on them.
+
+| Tab | What it does |
+|---|---|
+| **Words** (`#varc`) | Every word and its meaning, A to Z, with a search box that matches words or meanings |
+| **Test** (`#varc=test`) | Shows a word and four meanings. Tap one or press 1-4. A wrong pick turns red, the right one green, and the meaning is shown |
+
+The list has 36 words: 33 from the Intro to VA class (15 Nov 2026) and 3 from my practice sets, each tagged with where it came from. Meanings are written as in my notes. Words that mean the same thing (proclivity and penchant, bucolic and rustic) share a group, so the test never offers one's meaning as a wrong answer for the other. A test session deals every word once before any repeats, and uses the same timer, streak, summary and progress chart as the coaching drills. Adding a word is one line in `src/content/varc/vocabulary.ts`.
+
 ## How it works
 
 ```text
- URL hash (#mode=ratio, #coaching=percentages/x-percent-of-n/...)
+ URL hash (#mode=ratio, #coaching=percentages/x-percent-of-n/..., #varc=test)
              |  parseRoute / useHashRoute
              v
  Home screen ── Arun Sharma track ── Coaching track: chapters, tricks,
@@ -93,6 +105,7 @@ There is no backend. Questions are generated in the browser, so there's no datas
 - **Every screen lives in the hash, not in Next.js routes.** The app stays on `/`, so the one cached page covers both tracks offline with no service worker changes. Separate routes would only work offline after being visited once. Old `#mode=` links still work.
 - **Coaching content is typed data in `src/content/coaching/`.** A chapter is one file plus one line in `index.ts`. A test checks every chart value typed from my notes against long division.
 - **One `DrillGame` for every coaching drill.** Engines return a question with its own grader, so the shell, summary, progress chart and saved level are shared rather than copied per drill.
+- **Text answers reuse the same shell.** A question can carry `choices`; `DrillGame` then shows answer buttons instead of the numpad. The math drills never set `choices`, so they didn't change.
 - **Coaching engines are tested a different way from how they compute.** The tests use BigInt long division, repeated addition and worked numbers, never the same formula.
 
 ## Results
@@ -101,7 +114,7 @@ Measured on 8 November 2026. Lighthouse and load figures come from the productio
 
 | Check | Before | After |
 |---|---|---|
-| Tests | 0 | 231 |
+| Tests | 0 | 283 |
 | Installed iPhone app can scroll | No, the bottom was cut off | Yes |
 | Enter and End on a 390x844 screen, measured in Chrome | End off screen in 4 of 5 modes | On screen in every mode, no scrolling |
 | Percentage combinations graded wrongly | 18 of 78,908 | 0 of 78,908 |
@@ -135,6 +148,16 @@ To check that the tests catch real bugs, I reintroduced 8 of them one at a time,
 | Offline with the server shut down: deep link to a drill, Learn view, an old `#mode=ratio` link, home screen | All work |
 | Reintroduced bugs: float rounding (`k/n × 100`), accepting 42.84, a ladder that leaves the chart, dropping old `#mode=` links | Each made tests fail (1, 4, 1 and 9 tests) |
 
+**VARC track (measured 5 Dec 2026, production build in Chrome):**
+
+| Check | Result |
+|---|---|
+| Test tab at 390x844, all 36 words played with a wrong pick each | Page never taller than the screen; End on screen on every question |
+| The same at 375x667 | Yes |
+| One round of the test | All 36 words asked once, no repeats |
+| axe WCAG A/AA: home, Words, Test setup, play and feedback | 0 violations |
+| Offline with the server shut down: a fresh tab opened on `#varc=test` | Test tab loads, ready to start |
+
 ## Project structure
 
 ```text
@@ -149,10 +172,12 @@ src/
       types.ts                  Chapter, trick, worked example and drill id types
       percentages.ts            Percentages chapter, from my class notes
       index.ts                  The list of chapters
+    varc/vocabulary.ts          My VARC words and meanings, A to Z
     __tests__/                  Checks the content against exact arithmetic
   components/
     ServiceWorkerRegister.tsx   Registers the worker and caches the home page
-    home/HomeScreen.tsx         The choice between the two tracks
+    home/HomeScreen.tsx         The choice between the three tracks
+    varc/VarcTrack.tsx          Words tab (list and search) and Test tab
     tracks/ArunSharmaTrack.tsx  The five original modes and their tabs
     coaching/
       CoachingTrack.tsx         Chapters, tricks, Learn view or drill, from the route
@@ -175,6 +200,7 @@ src/
       EndSessionButton.tsx      Always-visible way out of a session
       TopBar.tsx                Sticky back control and screen title
       NumPad.tsx                On-screen number pad
+      ChoiceAnswers.tsx         Tap-to-pick answers for word questions
       ScreenReaderStatus.tsx    Live region for announcements
       StatsPreview.tsx          Lifetime stats on the setup screen
       ProgressChart.tsx         Speed trend for the selected mode and level
@@ -191,6 +217,7 @@ src/
       memoryBankEngine.ts       Squares, cubes, roots and tables
       percentOfEngine.ts        x% of N
       moreLessEngine.ts         More vs less and the chart ladder
+      vocabEngine.ts            Word to meaning, with wrong answers from other groups
       drills.ts                 Every coaching drill, by id
     store.ts                    Math settings and stats
     practiceStore.ts            Saved level and stats for Percentage, Ratio and each coaching drill
@@ -240,6 +267,8 @@ Hosted on Vercel, and every push to `main` deploys to production.
 - **Environment variables:** none.
 
 ## Limitations
+
+- The VARC test only goes word to meaning. Meaning to word and odd one out aren't built. Words only appear after I add them to the file, and four words from one practice question (proxy, surrogate, entrenched, inveterate) are held back until my doubt about them is cleared.
 
 - Progress stays on one device and browser. There are no accounts or sync, so the app can't report how much its users improved overall.
 - The speed chart starts empty. Earlier sessions weren't logged per session, so there's nothing to backfill. Sessions under 3 answers aren't logged.
@@ -375,6 +404,24 @@ I built this in layers while preparing for CAT, then came back to it ten months 
 | 6.11 | Sticky back control and Practice bar, then measured at two phone sizes | Learn views are long, and 4.2 and 5.2 both came from not measuring |
 | 6.12 | A shuffled deck per session instead of independent random picks | After using it I found random picks kept repeating the same 5 or 6 fractions: 9 random picks from 9 fractions cover all 9 in under 5% of rounds. The deck covers every question once per round, and tests check each level |
 
+### Layer 7 - VARC vocabulary (5 December 2026, choice answers in the same drill shell)
+
+*What I built:* A VARC card on the home screen with two tabs: my word list with meanings, and a word-to-meaning self-test.
+
+| # | Mistake | What actually happened | Lesson |
+|---|---|---|---|
+| 7.1 | **The first design was far bigger than what I wanted** | The first mockups turned every class question type into a drill (grammar, odd pair out, question-by-question Learn cards). I only wanted a word list and a test. | Ask for the smallest version that's useful, and show it before planning more. |
+| 7.2 | **Meanings were reworded to look different** | To stop inherent, inborn and intrinsic sharing one meaning, the first draft wrote three new meanings, which weren't in my notes. | Keep the notes' words and fix the real problem: a `group` field keeps same-meaning words out of each other's wrong answers. |
+| 7.3 | **My offline check reported a failure that wasn't there** | Changing only the hash didn't reload the page, and reloading from Chrome's error page bypassed the service worker. A fresh tab with the server shut down loaded fine. | As in 6.2: check the measurement itself before believing the result. |
+| 7.4 | **The browser pane wouldn't load axe from another local port** | Both a script tag and `fetch` were blocked. Running the axe file in a separate DevTools browser worked. | When a tool is blocked, change where it runs, not what it checks. |
+
+| # | Decision | Why |
+|---|---|---|
+| 7.5 | Choice answers inside `DrillGame`, not a new game | Avoids repeating 2.3: one shell means the timer, streak, summary and chart stay the same everywhere |
+| 7.6 | Wrong answers drawn from words outside the target's group | Otherwise "proclivity" could show penchant's meaning as a wrong option when it's also right |
+| 7.7 | Words and Test as hash tabs (`#varc`, `#varc=test`) | Same reason as 6.7: the one cached page covers them offline |
+| 7.8 | Practice-set words included, but tagged with their source | The list should hold every word I've learned, while keeping it clear which ones were taught in class |
+
 ### Key takeaways
 
 1. **Claims need tests.** "PWA" sat in my README and config for ten months while offline had never worked once.
@@ -388,6 +435,7 @@ I built this in layers while preparing for CAT, then came back to it ten months 
 ## Future improvements
 
 - Finish checking on a real iPhone: the play-screen layout, the coaching track, stats after reopening the app, and VoiceOver announcements.
+- Add VARC words as classes cover them; the vocabulary lectures (word roots, prefixes, suffixes) are still to come.
 - Add coaching chapters as classes cover them, starting with Simple Interest and reduction and consumption.
 - Improve first-visit load. I suspect the entrance animations hide content until JavaScript runs, but haven't confirmed it.
 - Replace `next-pwa` with a maintained option such as Serwist.

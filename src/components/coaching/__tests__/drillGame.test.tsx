@@ -61,6 +61,45 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const laconic = fixedDrill({
+  display: "laconic",
+  spoken: "laconic. Pick the meaning.",
+  answerKind: "choice",
+  choices: ["using very few words", "very talkative", "secluded, isolated", "rural"],
+  answer: "using very few words",
+  grade: (input) => ({ correct: input === "using very few words" }),
+  explanation: "laconic: using very few words",
+});
+
+describe("DrillGame with choice answers", () => {
+  it("shows answer buttons instead of the numpad, and a tap answers", () => {
+    start(laconic);
+    expect(screen.queryByRole("button", { name: "8" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /using very few words/ }));
+    expect(screen.getByText("Correct!")).toBeTruthy();
+    expect(status()).toBe("Correct.");
+  });
+
+  it("picks with the number keys, and a wrong pick explains and locks the buttons", () => {
+    start(laconic);
+    press("2");
+    expect(screen.getByText("laconic: using very few words")).toBeTruthy();
+    expect(status()).toMatch(/^Incorrect\. The answer is using very few words/);
+    expect(screen.getByRole("button", { name: /very talkative/ }).hasAttribute("disabled")).toBe(true);
+    press("Enter");
+    expect(screen.queryByText("laconic: using very few words")).toBeNull();
+    expect(screen.getByRole("button", { name: /very talkative/ }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("ignores Enter and keys beyond the options before a pick", () => {
+    start(laconic);
+    press("Enter");
+    press("9");
+    expect(screen.queryByText("Correct!")).toBeNull();
+    expect(status()).toBe("laconic. Pick the meaning.");
+  });
+});
+
 describe("DrillGame", () => {
   it("announces the question and marks a right answer", () => {
     start(threeSevenths);

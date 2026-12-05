@@ -13,7 +13,8 @@ export type DrillId =
   | "cube-roots"
   | "tables"
   | "percent-of"
-  | "more-less";
+  | "more-less"
+  | "word-to-meaning";
 
 /** A fraction k/n with its percentage written as in my notes (truncated to 2 decimals). */
 export interface FractionForm {

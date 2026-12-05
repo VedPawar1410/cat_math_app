@@ -1,7 +1,7 @@
 import type { DrillId } from "@/content/coaching/types";
 import type { Grade } from "./percentMath";
 
-export type AnswerKind = "integer" | "percent" | "fraction";
+export type AnswerKind = "integer" | "percent" | "fraction" | "choice";
 
 export interface DrillQuestion {
   /** What the screen shows, e.g. "3/7" or "A is 25% less than B. ...". */
@@ -9,6 +9,8 @@ export interface DrillQuestion {
   /** What the live region reads out. */
   spoken: string;
   answerKind: AnswerKind;
+  /** For "choice": the options in the order shown. `answer` is one of them, and `grade` gets the picked option's text. */
+  choices?: string[];
   /** The answer as shown after the question, e.g. "42.85%". */
   answer: string;
   grade: (input: string) => Grade;
