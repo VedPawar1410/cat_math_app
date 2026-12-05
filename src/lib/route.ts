@@ -13,7 +13,11 @@ export type Route =
   | { screen: "chapters" }
   | { screen: "chapter"; chapterId: string }
   | { screen: "trick"; chapterId: string; trickId: string }
-  | { screen: "drill"; chapterId: string; trickId: string; drillId: string };
+  | { screen: "drill"; chapterId: string; trickId: string; drillId: string }
+  | { screen: "varc"; tab: VarcTab };
+
+export const VARC_TABS = ["words", "test"] as const;
+export type VarcTab = (typeof VARC_TABS)[number];
 
 export type CoachingRoute = Extract<Route, { screen: "chapters" | "chapter" | "trick" | "drill" }>;
 
@@ -38,6 +42,12 @@ export function parseRoute(hash: string): Route {
   }
 
   if (raw === "coaching") return { screen: "chapters" };
+
+  if (raw === "varc") return { screen: "varc", tab: "words" };
+  if (raw.startsWith("varc=")) {
+    const tab = raw.slice("varc=".length);
+    return (VARC_TABS as readonly string[]).includes(tab) ? { screen: "varc", tab: tab as VarcTab } : HOME;
+  }
 
   if (raw.startsWith("coaching=")) {
     const parts = raw.slice("coaching=".length).split("/");
@@ -66,5 +76,7 @@ export function routeToHash(route: Route): string {
       return `#coaching=${route.chapterId}/${route.trickId}`;
     case "drill":
       return `#coaching=${route.chapterId}/${route.trickId}/practice/${route.drillId}`;
+    case "varc":
+      return route.tab === "words" ? "#varc" : `#varc=${route.tab}`;
   }
 }

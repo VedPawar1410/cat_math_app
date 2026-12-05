@@ -10,6 +10,15 @@ describe("route", () => {
     expect(parseRoute(`#mode=${mode}`)).toEqual({ screen: "arun", mode });
   });
 
+  it("reads the VARC tabs, and sends unknown ones home", () => {
+    expect(parseRoute("#varc")).toEqual({ screen: "varc", tab: "words" });
+    expect(parseRoute("#varc=words")).toEqual({ screen: "varc", tab: "words" });
+    expect(parseRoute("#varc=test")).toEqual({ screen: "varc", tab: "test" });
+    expect(parseRoute("#varc=grammar")).toEqual({ screen: "home" });
+    expect(routeToHash({ screen: "varc", tab: "words" })).toBe("#varc");
+    expect(routeToHash({ screen: "varc", tab: "test" })).toBe("#varc=test");
+  });
+
   it("reads the coaching screens", () => {
     expect(parseRoute("#coaching")).toEqual({ screen: "chapters" });
     expect(parseRoute("#coaching=percentages")).toEqual({ screen: "chapter", chapterId: "percentages" });
