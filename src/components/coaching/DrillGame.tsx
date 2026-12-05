@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Clock, Flame, Play, Target } from "lucide-react";
 import { GameCard, GameCardContent, GameCardFooter, GameCardHeader } from "@/components/ui/GameCard";
 import { Button } from "@/components/ui/Button";
 import { NumPad } from "@/components/ui/NumPad";
+import { ChoiceAnswers } from "@/components/ui/ChoiceAnswers";
 import { EndSessionButton } from "@/components/ui/EndSessionButton";
 import { ScreenReaderStatus } from "@/components/ui/ScreenReaderStatus";
 import { StatsPreview } from "@/components/ui/StatsPreview";
@@ -26,6 +27,11 @@ interface DrillGameProps {
   drill: DrillDefinition;
   trickTitle: string;
   onBack: () => void;
+  /** Top bar text; defaults to the drill title and "Learn". */
+  title?: string;
+  backLabel?: string;
+  /** Shown under the top bar outside a session, e.g. tabs. */
+  toolbar?: ReactNode;
 }
 
 function formatTime(seconds: number) {
@@ -33,7 +39,7 @@ function formatTime(seconds: number) {
 }
 
 /** One timed practice session for any coaching drill, in the same shell as the other games. */
-export function DrillGame({ drill, trickTitle, onBack }: DrillGameProps) {
+export function DrillGame({ drill, trickTitle, onBack, title, backLabel, toolbar }: DrillGameProps) {
   const mode: CoachingPracticeMode = `coach-${drill.id}`;
   const record = usePracticeStore((state) => state.records[mode]) ?? newRecord;
   const setSavedLevel = usePracticeStore((state) => state.setDifficulty);
@@ -102,9 +108,9 @@ export function DrillGame({ drill, trickTitle, onBack }: DrillGameProps) {
     resetGame();
   }, [finishSession, mode, level, resetGame]);
 
-  const submit = useCallback(() => {
-    if (!question || feedback !== "neutral" || input === "") return;
-    const grade = question.grade(input);
+  const answerWith = useCallback((value: string) => {
+    if (!question || feedback !== "neutral" || value === "") return;
+    const grade = question.grade(value);
     const nextStreak = grade.correct ? streak + 1 : 0;
     recordAnswer(grade.correct);
     saveAnswer(mode, grade.correct, nextStreak);
@@ -114,7 +120,19 @@ export function DrillGame({ drill, trickTitle, onBack }: DrillGameProps) {
     if (grade.correct) setCorrectCount((count) => count + 1);
     setStreak(nextStreak);
     scheduleNext(nextQuestion, grade.correct ? NEXT_DELAY_MS.correct : NEXT_DELAY_MS.incorrect);
-  }, [question, feedback, input, streak, recordAnswer, saveAnswer, mode, scheduleNext, nextQuestion]);
+  }, [question, feedback, streak, recordAnswer, saveAnswer, mode, scheduleNext, nextQuestion]);
+
+  const submit = useCallback(() => answerWith(input), [answerWith, input]);
+
+  const pickChoice = useCallback(
+    (index: number) => {
+      const choice = question?.choices?.[index];
+      if (!choice || feedback !== "neutral") return;
+      setInput(choice);
+      answerWith(choice);
+    },
+    [question, feedback, answerWith]
+  );
 
   const typeKey = useCallback(
     (key: string) => {
@@ -157,13 +175,17 @@ export function DrillGame({ drill, trickTitle, onBack }: DrillGameProps) {
         if (event.key === "Enter") nextQuestion();
         return;
       }
+      if (question?.answerKind === "choice") {
+        if (/^[1-9]$/.test(event.key)) pickChoice(Number(event.key) - 1);
+        return;
+      }
       if (event.key === "Enter") submit();
       else if (event.key === "Backspace") deleteKey();
       else if (/^[\d./]$/.test(event.key)) typeKey(event.key);
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [summary, isPlaying, feedback, startGame, endSession, nextQuestion, submit, deleteKey, typeKey]);
+  }, [summary, isPlaying, feedback, question, startGame, endSession, nextQuestion, submit, pickChoice, deleteKey, typeKey]);
 
   let announcement = "";
   if (summary) {
@@ -180,11 +202,18 @@ export function DrillGame({ drill, trickTitle, onBack }: DrillGameProps) {
       : feedback === "incorrect"
         ? "border-error bg-error/10 text-error animate-shake"
         : "border-soft-slate/30";
+  const isChoice = question?.answerKind === "choice";
   const longPrompt = (question?.display.length ?? 0) > 12;
+  const promptStyle = longPrompt
+    ? "text-lg leading-snug"
+    : isChoice
+      ? "text-4xl sm:text-5xl"
+      : "text-4xl sm:text-5xl font-mono";
 
   return (
     <>
-      <TopBar title={drill.title} backLabel="Learn" onBack={onBack} />
+      <TopBar title={title ?? drill.title} backLabel={backLabel ?? "Learn"} onBack={onBack} />
+      {toolbar && !isPlaying && <div className="app-chrome w-full max-w-md mb-3">{toolbar}</div>}
 
       <div className="w-full max-w-md">
         <GameCard>
@@ -255,14 +284,35 @@ export function DrillGame({ drill, trickTitle, onBack }: DrillGameProps) {
               </div>
 
               {question && (
-                <p
-                  className={`text-center font-bold text-text-primary py-2 ${
-                    longPrompt ? "text-lg leading-snug" : "text-4xl sm:text-5xl font-mono"
-                  }`}
-                >
-                  {question.display}
-                </p>
+                <p className={`text-center font-bold text-text-primary py-2 ${promptStyle}`}>{question.display}</p>
               )}
+
+              {isChoice && question?.choices ? (
+                <div className="mt-2">
+                  <ChoiceAnswers
+                    choices={question.choices}
+                    answer={question.answer}
+                    picked={feedback === "neutral" ? null : input}
+                    onPick={pickChoice}
+                  />
+                  <div className="min-h-[3.25rem] mt-2 text-center text-sm">
+                    {feedback === "correct" && <p className="font-medium text-success">Correct!</p>}
+                    {feedback === "incorrect" && (
+                      <>
+                        <p className="text-error">{question.explanation}</p>
+                        <button
+                          type="button"
+                          onClick={nextQuestion}
+                          className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-text-secondary hover:text-text-primary underline"
+                        >
+                          Next <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ) : (
+              <>
 
               <div className="mt-2 w-full max-w-xs mx-auto">
                 <div
@@ -303,6 +353,8 @@ export function DrillGame({ drill, trickTitle, onBack }: DrillGameProps) {
                 showDecimal={question?.answerKind === "percent"}
                 showSlash={question?.answerKind === "fraction"}
               />
+              </>
+              )}
             </>
           )}
         </GameCard>
